@@ -46,7 +46,7 @@ Proje iki aşamadan oluşur:
 | v1 sonucu yeniden üretildi mi? | ✅ Seed 42 ile %55,85 / 12 epoch (v1: %55,84 / 12 epoch) |
 | v1 test setinde "hep yükseliş" baseline'ı | **%54,72** |
 | ETF/emtia, düzeltilmiş kurulum — FNN test AUC | **0,495 ± 0,006** (rastgele = 0,50) |
-| Yalnızca VIX yön tahmini — FNN test AUC | **0,601 ± 0,013** |
+| Yalnızca VIX yön tahmini — FNN test AUC | **0,607 ± 0,003** |
 | v1'in "en iyi" sonucu (%56,77) | Aynı test setindeki çoğunluk baseline'ına (%56,80) eşit |
 
 > **Özet:** Bu özelliklerle ETF'lerin 5 günlük yönü, çoğunluk sınıfını ("yükseliş") tahmin etmekten anlamlı ölçüde iyi tahmin edilemiyor.
@@ -61,7 +61,7 @@ Proje iki aşamadan oluşur:
 | 1 | Aynı ETF'in aynı günü veri setinde 7 kata kadar tekrar ediyor (aşağıda açıklandı). | Her *tarih + varlık* çifti için tek satır. |
 | 2 | Bölme satır sırasına göre yapıldığından eğitim ve test aynı tarihleri içerebiliyordu (eğitim 2021-01'e kadar, test 2019-11'den başlıyordu). | Kesin tarih eşikleriyle %70 eğitim / %15 doğrulama / %15 test ve aralarında 10 işlem günü boşluk (embargo). |
 | 3 | Keras `validation_split` doğrulama verisini eğitim dizisinin sonundan alıyordu. | Tarihçe sonraki ayrı bir doğrulama seti. |
-| 4 | Bollinger bantları ve MACD ham fiyat seviyesindeydi (varlıklar arası ölçek farkı, durağan değil). | Fiyata oranlanmış özellikler: `%B`, bant genişliği, MACD / fiyat. |
+| 4 | Bollinger bantları ve MACD ham fiyat seviyesindeydi (varlıklar arası ölçek farkı, durağan değil). | Fiyata oranlanmış özellikler: `%B`, bant genişliği, MACD / fiyat. MACD histogramı tanım gereği MACD − sinyal olduğu için (ek bilgi taşımadığından) çıkarıldı. |
 | 5 | `^VIX` ve `^GSPC` endeksleri işlem gören ETF'lerle aynı hedefteydi. | ETF/emtia modeli ve VIX ayrı ayrı incelendi. |
 | 6 | Yalnızca doğruluk raporlanıyordu; "hep yükseliş" baseline'ı ile karşılaştırma yoktu. | Çoğunluk baseline'ı, lojistik regresyon, ROC AUC ve modelin "yükseliş" tahmin oranı. |
 | 7 | Tek seed. | 5 seed, ortalama ± standart sapma; `enable_op_determinism` ile tekrarlanabilir. |
@@ -123,7 +123,7 @@ Hedef her (olay, varlık) penceresi içinde hesaplanır; v2'de tekilleştirme he
 | Set | Özellikler |
 |---|---|
 | v1 (9) | `Log_Getiri, Volatilite_10g, Volatilite_30g, RSI_14, MACD_12_26_9, MACDh_12_26_9, MACDs_12_26_9, BBL_20_2.0, BBU_20_2.0` |
-| Durağan (9) | `Log_Getiri, Volatilite_10g, Volatilite_30g, RSI_14, MACD_Oran, MACDh_Oran, MACDs_Oran, BB_Yuzde_B, BB_Genislik` |
+| Durağan (8) | `Log_Getiri, Volatilite_10g, Volatilite_30g, RSI_14, MACD_Oran, MACDs_Oran, BB_Yuzde_B, BB_Genislik` |
 | Hacim (7) | `Log_Getiri, Volatilite_10g, Volatilite_30g, Log_Hacim, Hacim_Degisimi, RSI_14, SMA_Uzaklik_20` |
 
 ---
@@ -142,31 +142,27 @@ Adam (lr = 0,001), binary crossentropy, batch 64, en fazla 50 epoch, EarlyStoppi
 
 ## 📈 v2 Sonuçları
 
-FNN değerleri 5 seed'in ortalaması ± standart sapmasıdır. Tüm sayılar `sonuclar/v2_ozet.csv` dosyasından alınmıştır.
+FNN değerleri 5 seed'in ortalamasıdır; AUC için ± standart sapma verilmiştir. Tüm sayılar `sonuclar/v2_ozet.csv` dosyasından alınmıştır.
 
 | Deney | Kurulum | Çoğunluk baseline doğruluk | LojReg AUC | FNN doğruluk | FNN AUC | FNN "yükseliş" tahmin oranı |
 |---|---|---|---|---|---|---|
-| 1 | v1 yöntemi (tekrarlı veri, satır sırası) | %54,72 | 0,515 | %55,75 ± 0,13 | 0,511 ± 0,005 | %93,2 |
-| 2 | Düzeltilmiş, ETF/emtia, durağan özellikler | %55,08 | 0,503 | %55,08 ± 0,02 | 0,495 ± 0,006 | %99,9 |
-| 3 | Düzeltilmiş, yalnızca VIX | %54,27 | 0,597 | %57,39 ± 1,61 | **0,601 ± 0,013** | %30,9 |
-| 4a | Hacim verisi, v1 yöntemi | %56,80 | 0,512 | %56,83 ± 0,09 | 0,503 ± 0,004 | %99,7 |
-| 4b | Hacim verisi, düzeltilmiş | %56,40 | 0,532 | %56,37 ± 0,07 | 0,479 ± 0,012 | %99,9 |
+| 1 | v1 yöntemi (tekrarlı veri, satır sırası) | %54,72 | 0,515 | %55,75 | 0,511 ± 0,005 | %93,2 |
+| 2 | Düzeltilmiş, ETF/emtia, durağan özellikler | %55,08 | 0,503 | %55,09 | 0,495 ± 0,006 | %99,96 |
+| 3 | Düzeltilmiş, yalnızca VIX | %54,27 | 0,597 | %58,46 | **0,607 ± 0,003** | %30,7 |
+| 4a | Hacim verisi, v1 yöntemi | %56,80 | 0,512 | %56,83 | 0,503 ± 0,004 | %99,7 |
+| 4b | Hacim verisi, düzeltilmiş | %56,40 | 0,532 | %56,37 | 0,479 ± 0,012 | %99,9 |
 
 ![AUC karşılaştırması](images/v2_auc_karsilastirma.png)
 
 **Yorum:**
 
 1. **v1'in %55,84'ü yeniden üretildi, ancak baseline'ın yalnızca ~1 puan üzerinde.** AUC 0,51 ile model sınıfları neredeyse ayırt edemiyor.
-2. **ETF ve emtialarda öğrenilebilir sinyal yok.** Düzeltilmiş yöntemle (Deney 2) FNN'in doğruluğu baseline'a eşit, AUC 0,495; model örneklerin %99,9'unda "yükseliş" diyor.
-3. **Küçük sinyalin kaynağı VIX.** Yalnızca VIX tahmin edildiğinde AUC 0,60'a çıkıyor. VIX ortalamaya döndüğü için kısmen tahmin edilebilir.
+2. **ETF ve emtialarda öğrenilebilir sinyal yok.** Düzeltilmiş yöntemle (Deney 2) FNN'in doğruluğu baseline'a eşit, AUC 0,495; model örneklerin %99,96'sında "yükseliş" diyor.
+3. **Küçük sinyalin kaynağı VIX.** Yalnızca VIX tahmin edildiğinde AUC 0,61'e çıkıyor. VIX ortalamaya döndüğü için kısmen tahmin edilebilir.
 4. **v1'deki "hacim bilgisiyle en iyi sonuç" (%56,77) bir yanılsama.** Aynı yöntemle model %56,83 alıyor ama test setinde "hep yükseliş" baseline'ı zaten %56,80.
    Artış, hacim bilgisinden değil test setindeki yükseliş oranının yüksekliğinden geliyor.
-5. **Basit model derin modelden kötü değil.** Deney 3 dışında lojistik regresyonun AUC'si FNN'den yüksek; Deney 3'teki fark seed'ler arası sapmanın içinde.
+5. **Basit model yeterli.** ETF deneylerinde lojistik regresyonun AUC'si FNN'den yüksek; FNN yalnızca sinyal olan VIX'te biraz önde (0,607'ye karşı 0,597).
    (Deney 4b'de lojistik regresyonun AUC'si 0,532 olsa da her örnekte "yükseliş" dediği için doğruluğu baseline'a eşit; 2.321 örneklik küçük test setinde bu fark gürültü sınırında.)
-
-![Eğitim eğrileri ve karışıklık matrisi](images/v2_egitim_ve_karisiklik.png)
-
-Karışıklık matrisi (Deney 2) modelin neredeyse her örnekte "yükseliş" tahmin ettiğini gösterir: %55 doğruluk, öğrenilmiş bir örüntüden değil sınıf dengesizliğinden gelir.
 
 ---
 
@@ -200,7 +196,7 @@ Adil bir karşılaştırma için LSTM'in **bu projedeki düzeltilmiş kurulumla*
 1. **Önce baseline.** "Hep çoğunluk sınıfı" baseline'ı hesaplanmadan doğruluk yorumlanamaz.
 2. **Veriyi tanı.** Üst üste binen olay pencereleri veriyi ~3,8 kat şişirmişti; bu yalnızca *tarih + varlık* bazında tekrar kontrolüyle görüldü.
 3. **Zaman serisinde bölme tarihle yapılır** ve hedefin baktığı ufuk kadar boşluk (embargo) bırakılır.
-4. **AUC ve karışıklık matrisi** modelin tek sınıfı tahmin ettiğini hemen ortaya çıkarır.
+4. **AUC ve "yükseliş" tahmin oranı** modelin tek sınıfı tahmin ettiğini hemen ortaya çıkarır.
 5. **Model karmaşıklığı sinyal yaratmaz.** Lojistik regresyon FNN kadar iyi; sinyal yoksa daha büyük ağ yalnızca gürültüyü ezberler.
 6. **Sinyalin kaynağını ara.** Toplu sonuçtaki küçük başarı tek bir varlıktan (VIX) geliyordu.
 
@@ -237,8 +233,7 @@ DeepLearning-Projesi/
 │   ├── v2_deney_sonuclari.csv               # Her deney / model / seed için metrikler
 │   └── v2_ozet.csv                          # Deney ve model bazında özet
 ├── images/
-│   ├── v2_auc_karsilastirma.png
-│   └── v2_egitim_ve_karisiklik.png
+│   └── v2_auc_karsilastirma.png
 ├── SP500_Denemeler_Raporu.pdf               # v1 denemelerinin raporu
 ├── SP500_DerinOgrenme_Sunum.pdf             # Proje sunumu (v1)
 ├── SP500_DerinOgrenme_Sunum.pptx
