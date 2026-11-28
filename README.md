@@ -45,8 +45,8 @@ Proje iki aşamadan oluşur:
 |---|---|
 | v1 sonucu yeniden üretildi mi? | ✅ Seed 42 ile %55,85 / 12 epoch (v1: %55,84 / 12 epoch) |
 | v1 test setinde "hep yükseliş" baseline'ı | **%54,72** |
-| ETF/emtia, düzeltilmiş kurulum — FNN test AUC | **0,494 ± 0,009** (rastgele = 0,50) |
-| Yalnızca VIX yön tahmini — FNN test AUC | **0,602 ± 0,014** |
+| ETF/emtia, düzeltilmiş kurulum — FNN test AUC | **0,495 ± 0,006** (rastgele = 0,50) |
+| Yalnızca VIX yön tahmini — FNN test AUC | **0,601 ± 0,013** |
 | v1'in "en iyi" sonucu (%56,77) | Aynı test setindeki çoğunluk baseline'ına (%56,80) eşit |
 
 > **Özet:** Bu özelliklerle ETF'lerin 5 günlük yönü, çoğunluk sınıfını ("yükseliş") tahmin etmekten anlamlı ölçüde iyi tahmin edilemiyor.
@@ -62,11 +62,12 @@ Proje iki aşamadan oluşur:
 | 2 | Bölme satır sırasına göre yapıldığından eğitim ve test aynı tarihleri içerebiliyordu (eğitim 2021-01'e kadar, test 2019-11'den başlıyordu). | Kesin tarih eşikleriyle %70 eğitim / %15 doğrulama / %15 test ve aralarında 10 işlem günü boşluk (embargo). |
 | 3 | Keras `validation_split` doğrulama verisini eğitim dizisinin sonundan alıyordu. | Tarihçe sonraki ayrı bir doğrulama seti. |
 | 4 | Bollinger bantları ve MACD ham fiyat seviyesindeydi (varlıklar arası ölçek farkı, durağan değil). | Fiyata oranlanmış özellikler: `%B`, bant genişliği, MACD / fiyat. |
-| 5 | `^VIX` ve `^GSPC` endeksleri işlem gören ETF'lerle aynı hedefteydi. | ETF/emtia modeli ayrı, VIX ayrı incelendi; VIX ayrıca özellik olarak denendi. |
-| 6 | Yalnızca doğruluk raporlanıyordu; "hep yükseliş" baseline'ı ile karşılaştırma yoktu. | Çoğunluk baseline'ı, lojistik regresyon, ROC AUC, dengeli doğruluk, makro F1. |
+| 5 | `^VIX` ve `^GSPC` endeksleri işlem gören ETF'lerle aynı hedefteydi. | ETF/emtia modeli ve VIX ayrı ayrı incelendi. |
+| 6 | Yalnızca doğruluk raporlanıyordu; "hep yükseliş" baseline'ı ile karşılaştırma yoktu. | Çoğunluk baseline'ı, lojistik regresyon, ROC AUC ve modelin "yükseliş" tahmin oranı. |
 | 7 | Tek seed. | 5 seed, ortalama ± standart sapma; `enable_op_determinism` ile tekrarlanabilir. |
-| 8 | Ham petrolün 20.04.2020'deki negatif fiyatı (−37,63) ve `Hacim_Degisimi`'ndeki sonsuz değerler ele alınmamıştı. | Fiyatı ≤ 0 olan satırlar çıkarıldı, sonsuz değerler temizlendi, aşırı değerler eğitim setinden öğrenilen sınırlarla kırpıldı. |
+| 8 | Ham petrolün 20.04.2020'deki negatif fiyatı (−37,63) ve `Hacim_Degisimi`'ndeki sonsuz değerler ele alınmamıştı. | Fiyatı ≤ 0 olan satırlar çıkarıldı, sonsuz değerler temizlendi. |
 
+Kod sade tutuldu: notebook yalnızca akışı (veri → bölme → deneyler → sonuçlar) gösterir, yardımcı fonksiyonlar `yardimcilar.py` dosyasındadır.
 Ayrıca: `.gitignore` artık repodaki veri setlerini açıkça kapsıyor, `requirements.txt` eklendi, `SP500_DerinOgrenme_Sunum.pdf.pptx` dosya adı `SP500_DerinOgrenme_Sunum.pptx` olarak düzeltildi.
 
 ---
@@ -123,7 +124,6 @@ Hedef her (olay, varlık) penceresi içinde hesaplanır; v2'de tekilleştirme he
 |---|---|
 | v1 (9) | `Log_Getiri, Volatilite_10g, Volatilite_30g, RSI_14, MACD_12_26_9, MACDh_12_26_9, MACDs_12_26_9, BBL_20_2.0, BBU_20_2.0` |
 | Durağan (9) | `Log_Getiri, Volatilite_10g, Volatilite_30g, RSI_14, MACD_Oran, MACDh_Oran, MACDs_Oran, BB_Yuzde_B, BB_Genislik` |
-| VIX (4) | Aynı günün `VIX_Log_Seviye, VIX_Log_Getiri, VIX_RSI_14, VIX_Volatilite_10g` değerleri |
 | Hacim (7) | `Log_Getiri, Volatilite_10g, Volatilite_30g, Log_Hacim, Hacim_Degisimi, RSI_14, SMA_Uzaklik_20` |
 
 ---
@@ -146,28 +146,27 @@ FNN değerleri 5 seed'in ortalaması ± standart sapmasıdır. Tüm sayılar `so
 
 | Deney | Kurulum | Çoğunluk baseline doğruluk | LojReg AUC | FNN doğruluk | FNN AUC | FNN "yükseliş" tahmin oranı |
 |---|---|---|---|---|---|---|
-| D0 | v1 kurulumu (tekrarlı veri, satır sırası) | %54,72 | 0,521 | %55,75 ± 0,13 | 0,511 ± 0,005 | %93,2 |
-| D1 | Tekil + tarih bölmesi, v1 özellikleri | %54,58 | 0,522 | %55,48 ± 0,12 | 0,517 ± 0,003 | %95,2 |
-| D2 | ETF/emtia, durağan özellikler | %55,08 | 0,502 | %55,06 ± 0,05 | 0,494 ± 0,009 | %99,9 |
-| D3 | ETF/emtia, durağan + VIX özellikleri | %55,07 | 0,508 | %55,06 ± 0,05 | 0,506 ± 0,003 | %99,7 |
-| D4 | Yalnızca VIX | %54,27 | 0,598 | %57,45 ± 1,38 | **0,602 ± 0,014** | %34,3 |
-| D5a | Hacim verisi, v1 kurulumu | %56,80 | 0,510 | %56,83 ± 0,09 | 0,503 ± 0,004 | %99,7 |
-| D5b | Hacim verisi, düzeltilmiş kurulum | %56,40 | 0,510 | %56,40 ± 0,00 | 0,481 ± 0,011 | %99,98 |
+| 1 | v1 yöntemi (tekrarlı veri, satır sırası) | %54,72 | 0,515 | %55,75 ± 0,13 | 0,511 ± 0,005 | %93,2 |
+| 2 | Düzeltilmiş, ETF/emtia, durağan özellikler | %55,08 | 0,503 | %55,08 ± 0,02 | 0,495 ± 0,006 | %99,9 |
+| 3 | Düzeltilmiş, yalnızca VIX | %54,27 | 0,597 | %57,39 ± 1,61 | **0,601 ± 0,013** | %30,9 |
+| 4a | Hacim verisi, v1 yöntemi | %56,80 | 0,512 | %56,83 ± 0,09 | 0,503 ± 0,004 | %99,7 |
+| 4b | Hacim verisi, düzeltilmiş | %56,40 | 0,532 | %56,37 ± 0,07 | 0,479 ± 0,012 | %99,9 |
 
 ![AUC karşılaştırması](images/v2_auc_karsilastirma.png)
 
 **Yorum:**
 
 1. **v1'in %55,84'ü yeniden üretildi, ancak baseline'ın yalnızca ~1 puan üzerinde.** AUC 0,51 ile model sınıfları neredeyse ayırt edemiyor.
-2. **ETF ve emtialarda öğrenilebilir sinyal yok.** Düzeltilmiş kurulumda (D2, D3) AUC 0,49–0,51 aralığında; model örneklerin %99'dan fazlasında "yükseliş" diyor.
+2. **ETF ve emtialarda öğrenilebilir sinyal yok.** Düzeltilmiş yöntemle (Deney 2) FNN'in doğruluğu baseline'a eşit, AUC 0,495; model örneklerin %99,9'unda "yükseliş" diyor.
 3. **Küçük sinyalin kaynağı VIX.** Yalnızca VIX tahmin edildiğinde AUC 0,60'a çıkıyor. VIX ortalamaya döndüğü için kısmen tahmin edilebilir.
-4. **v1'deki "hacim bilgisiyle en iyi sonuç" (%56,77) bir yanılsama.** Aynı kurulumla model %56,83 alıyor ama test setinde "hep yükseliş" baseline'ı zaten %56,80.
+4. **v1'deki "hacim bilgisiyle en iyi sonuç" (%56,77) bir yanılsama.** Aynı yöntemle model %56,83 alıyor ama test setinde "hep yükseliş" baseline'ı zaten %56,80.
    Artış, hacim bilgisinden değil test setindeki yükseliş oranının yüksekliğinden geliyor.
-5. **Basit model derin modelden kötü değil.** D4 dışında lojistik regresyonun AUC'si FNN'den yüksek; D4'teki fark seed'ler arası sapmanın içinde.
+5. **Basit model derin modelden kötü değil.** Deney 3 dışında lojistik regresyonun AUC'si FNN'den yüksek; Deney 3'teki fark seed'ler arası sapmanın içinde.
+   (Deney 4b'de lojistik regresyonun AUC'si 0,532 olsa da her örnekte "yükseliş" dediği için doğruluğu baseline'a eşit; 2.321 örneklik küçük test setinde bu fark gürültü sınırında.)
 
 ![Eğitim eğrileri ve karışıklık matrisi](images/v2_egitim_ve_karisiklik.png)
 
-Karışıklık matrisi (D3) modelin neredeyse her örnekte "yükseliş" tahmin ettiğini gösterir: %55 doğruluk, öğrenilmiş bir örüntüden değil sınıf dengesizliğinden gelir.
+Karışıklık matrisi (Deney 2) modelin neredeyse her örnekte "yükseliş" tahmin ettiğini gösterir: %55 doğruluk, öğrenilmiş bir örüntüden değil sınıf dengesizliğinden gelir.
 
 ---
 
@@ -183,7 +182,7 @@ v2 sonuçlarının gösterdiği gibi, bu denemeler arasındaki farklar (±1 puan
 | 3 | AdamW varsayılan | 0,6868 | %55,93 |
 | 4 | AdamW düşük LR + uzun eğitim (121 epoch) | 0,6867 | %55,77 |
 | 5 | Büyük model (12.417 param) + BN + swish | 0,6911 | %55,45 (overfitting) |
-| 6 | Hacim bilgili veri seti | 0,6838 | %56,77 (bkz. v2 D5a: baseline %56,80) |
+| 6 | Hacim bilgili veri seti | 0,6838 | %56,77 (bkz. v2 Deney 4a: baseline %56,80) |
 
 ---
 
@@ -221,7 +220,7 @@ jupyter notebook sp500_feedforward_v2_duzeltilmis.ipynb
 ```
 
 Veri setleri repoda bulunduğu için ek indirme gerekmez. v2 notebook'u baştan sona çalıştırıldığında
-`sonuclar/` klasörüne sonuç tablolarını, `images/` klasörüne grafikleri yazar. Tüm deneyler 2 çekirdekli bir CPU'da yaklaşık 20 dakika sürer.
+`sonuclar/` klasörüne sonuç tablolarını, `images/` klasörüne grafikleri yazar. Tüm deneyler 2 çekirdekli bir CPU'da yaklaşık 10 dakika sürer.
 
 ---
 
@@ -230,6 +229,7 @@ Veri setleri repoda bulunduğu için ek indirme gerekmez. v2 notebook'u baştan 
 ```
 DeepLearning-Projesi/
 ├── sp500_feedforward_v2_duzeltilmis.ipynb   # v2 – güncel, düzeltilmiş notebook
+├── yardimcilar.py                           # v2 yardımcı fonksiyonları (veri hazırlama, bölme, değerlendirme)
 ├── sp500_feedforward_dense_model1.ipynb     # v1 – ilk sürüm (arşiv)
 ├── sp500_deep_learning_massive_data.csv     # Ana veri seti (257.603 satır, 68.592 tekil)
 ├── sp500_olay_calismasi_ham_veri.csv        # Hacim bilgili veri seti (17.520 satır)
@@ -252,7 +252,7 @@ DeepLearning-Projesi/
 
 - [ ] Walk-forward (kayan pencere) doğrulama
 - [ ] LSTM / GRU'nun aynı düzeltilmiş kurulumla denenmesi
-- [ ] Makro değişkenler (faiz, dolar endeksi) ve VIX'in ETF hedefleriyle birlikte daha zengin kullanımı
+- [ ] Makro değişkenler (faiz, dolar endeksi) ve VIX'in ETF modeline özellik olarak eklenmesi
 - [ ] Olasılık eşiğinin doğrulama setinde seçilmesi
 - [ ] Getiri bazlı backtest
 
