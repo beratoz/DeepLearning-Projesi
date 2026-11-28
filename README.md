@@ -1,295 +1,260 @@
 # S&P 500 Yön Tahmini: Feedforward Neural Network
 
-> **T+5 gün sonra S&P 500 sektör ETF'lerinin yönünü (yükseliş / düşüş) tahmin eden bir ikili sınıflandırma modeli.**
-> Gürültülü finansal zaman serilerinden öğrenilebilir sinyal çıkarmaya yönelik deneysel bir derin öğrenme çalışmasıdır.
+> **T+5 gün sonra S&P 500 sektör ETF'lerinin yönünü (yükseliş / düşüş) tahmin etmeye çalışan bir ikili sınıflandırma çalışması.**
+> Gürültülü finansal zaman serilerinde derin öğrenmenin nasıl davrandığını ve doğru değerlendirme yönteminin sonuçları nasıl değiştirdiğini inceler.
 
-![Python](https://img.shields.io/badge/Python-3.9-blue?logo=python&logoColor=white)
-![TensorFlow](https://img.shields.io/badge/TensorFlow-2.10-orange?logo=tensorflow&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.9%20%7C%203.13-blue?logo=python&logoColor=white)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange?logo=tensorflow&logoColor=white)
 ![Keras](https://img.shields.io/badge/Keras-API-red?logo=keras&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green)
-![Status](https://img.shields.io/badge/Status-Tamamland%C4%B1-success)
+![Status](https://img.shields.io/badge/Durum-v2%20(d%C3%BCzeltilmi%C5%9F)-success)
 
 ---
 
 ## 📌 İçindekiler
 
 - [Proje Hakkında](#-proje-hakkında)
+- [v2'de Neler Değişti?](#-v2de-neler-değişti)
+- [Eski Sürümde Neden Fazladan Satır Vardı?](#-eski-sürümde-neden-fazladan-satır-vardı)
 - [Problem Tanımı](#-problem-tanımı)
-- [Veri Seti ve Özellikler](#-veri-seti-ve-özellikler)
+- [Veri Setleri ve Özellikler](#-veri-setleri-ve-özellikler)
 - [Model Mimarisi](#-model-mimarisi)
-- [Sonuçlar](#-sonuçlar)
-- [Deneylerin Karşılaştırmalı Özeti](#-deneylerin-karşılaştırmalı-özeti)
-- [RNN/LSTM ile Karşılaştırma](#-rnn--lstm-ile-karşılaştırma)
+- [v2 Sonuçları](#-v2-sonuçları)
+- [v1 Deneyleri (Arşiv)](#-v1-deneyleri-arşiv)
+- [RNN / LSTM ile Karşılaştırma Üzerine](#-rnn--lstm-ile-karşılaştırma-üzerine)
 - [Çıkarılan Dersler](#-çıkarılan-dersler)
-- [Kurulum](#-kurulum)
-- [Kullanım](#-kullanım)
+- [Kurulum ve Kullanım](#-kurulum-ve-kullanım)
 - [Proje Yapısı](#-proje-yapısı)
-- [Lisans](#-lisans)
 
 ---
 
 ## 🎯 Proje Hakkında
 
-Bu proje, **finansal zaman serisi tahmininin sınırlarını** ileri beslemeli (feedforward) bir sinir ağı üzerinden deneysel olarak araştırır. Çalışmanın amacı yüksek doğruluk peşinde koşmak değil; **gürültülü piyasa verisinde derin öğrenmenin nasıl davrandığını**, hiperparametre değişikliklerinin ne kadar etkili olduğunu ve veri kalitesinin model kapasitesinden daha belirleyici olup olmadığını anlamaktır.
+Bu proje, **finansal zaman serisi tahmininin sınırlarını** ileri beslemeli (feedforward) bir sinir ağı üzerinden deneysel olarak araştırır.
+Amaç yüksek doğruluk peşinde koşmak değil; gürültülü piyasa verisinde modelin gerçekten bir şey öğrenip öğrenmediğini **dürüst bir değerlendirmeyle** ölçmektir.
 
-**Öne Çıkan Bulgular:**
+Proje iki aşamadan oluşur:
+
+| Sürüm | Notebook | Açıklama |
+|---|---|---|
+| **v1** | `sp500_feedforward_dense_model1.ipynb` | İlk çalışma. Geçmiş kayıt olarak değiştirilmeden bırakıldı. |
+| **v2** | `sp500_feedforward_v2_duzeltilmis.ipynb` | Metodoloji hataları düzeltilmiş, tüm deneylerin yeniden çalıştırıldığı güncel sürüm. |
+
+**Öne çıkan bulgular (v2):**
 
 | Bulgu | Değer |
 |---|---|
-| 🏆 En İyi Test Accuracy | **%56.77** |
-| 📊 Baseline Test Accuracy | %55.84 |
-| 🔬 Toplam Deneme Sayısı | 6 farklı konfigürasyon |
-| 📈 Test Edilen Veri Seti | 2 (~257.000 ve ~17.500 satır) |
-| 🧠 En İyi Mimari | Dense(64) → Dense(32) → Sigmoid |
+| v1 sonucu yeniden üretildi mi? | ✅ Seed 42 ile %55,85 / 12 epoch (v1: %55,84 / 12 epoch) |
+| v1 test setinde "hep yükseliş" baseline'ı | **%54,72** |
+| ETF/emtia, düzeltilmiş kurulum — FNN test AUC | **0,494 ± 0,009** (rastgele = 0,50) |
+| Yalnızca VIX yön tahmini — FNN test AUC | **0,602 ± 0,014** |
+| v1'in "en iyi" sonucu (%56,77) | Aynı test setindeki çoğunluk baseline'ına (%56,80) eşit |
 
-> 📚 Literatürde S&P 500 tipi endekslerin günlük/haftalık yön tahmininde **%54-58 aralığı normal** kabul edilir. %60 üstü değerler çoğunlukla veri sızıntısı (data leakage) işaretidir. Bu çalışmanın sonuçları literatürle tutarlıdır.
+> **Özet:** Bu özelliklerle ETF'lerin 5 günlük yönü, çoğunluk sınıfını ("yükseliş") tahmin etmekten anlamlı ölçüde iyi tahmin edilemiyor.
+> Görülen küçük sinyalin kaynağı, ortalamaya dönme eğilimi gösteren VIX endeksidir.
+
+---
+
+## 🔧 v2'de Neler Değişti?
+
+| # | v1'deki sorun | v2'deki düzeltme |
+|---|---|---|
+| 1 | Aynı ETF'in aynı günü veri setinde 7 kata kadar tekrar ediyor (aşağıda açıklandı). | Her *tarih + varlık* çifti için tek satır. |
+| 2 | Bölme satır sırasına göre yapıldığından eğitim ve test aynı tarihleri içerebiliyordu (eğitim 2021-01'e kadar, test 2019-11'den başlıyordu). | Kesin tarih eşikleriyle %70 eğitim / %15 doğrulama / %15 test ve aralarında 10 işlem günü boşluk (embargo). |
+| 3 | Keras `validation_split` doğrulama verisini eğitim dizisinin sonundan alıyordu. | Tarihçe sonraki ayrı bir doğrulama seti. |
+| 4 | Bollinger bantları ve MACD ham fiyat seviyesindeydi (varlıklar arası ölçek farkı, durağan değil). | Fiyata oranlanmış özellikler: `%B`, bant genişliği, MACD / fiyat. |
+| 5 | `^VIX` ve `^GSPC` endeksleri işlem gören ETF'lerle aynı hedefteydi. | ETF/emtia modeli ayrı, VIX ayrı incelendi; VIX ayrıca özellik olarak denendi. |
+| 6 | Yalnızca doğruluk raporlanıyordu; "hep yükseliş" baseline'ı ile karşılaştırma yoktu. | Çoğunluk baseline'ı, lojistik regresyon, ROC AUC, dengeli doğruluk, makro F1. |
+| 7 | Tek seed. | 5 seed, ortalama ± standart sapma; `enable_op_determinism` ile tekrarlanabilir. |
+| 8 | Ham petrolün 20.04.2020'deki negatif fiyatı (−37,63) ve `Hacim_Degisimi`'ndeki sonsuz değerler ele alınmamıştı. | Fiyatı ≤ 0 olan satırlar çıkarıldı, sonsuz değerler temizlendi, aşırı değerler eğitim setinden öğrenilen sınırlarla kırpıldı. |
+
+Ayrıca: `.gitignore` artık repodaki veri setlerini açıkça kapsıyor, `requirements.txt` eklendi, `SP500_DerinOgrenme_Sunum.pdf.pptx` dosya adı `SP500_DerinOgrenme_Sunum.pptx` olarak düzeltildi.
+
+---
+
+## 🔁 Eski Sürümde Neden Fazladan Satır Vardı?
+
+Ana veri seti, 391 makroekonomik olayın (aylık TÜFE, FOMC kararları, seçimler, krizler…) her biri için **−30 ile +30 gün** arasındaki pencerelerden oluşturuldu.
+Aylık TÜFE ve FOMC tarihleri birbirine çok yakın olduğundan bu pencereler üst üste biner ve **aynı gün birden fazla olayın penceresine düşer.**
+
+Örnek: 29 Aralık 2000 tarihli ham petrol (`CL=F`) verisi hem `2001_02_TUFE` hem `2001_01_31_FOMC` penceresinde yer alır.
+Kapanış fiyatı iki satırda da 26,80'dir; RSI ise göstergeler her pencere için ayrı hesaplandığından 38,04 ve 37,75 olarak hafifçe farklıdır.
+
+| Ölçüm | Değer |
+|---|---|
+| Toplam satır | 257.603 |
+| Benzersiz *tarih + varlık* çifti | **68.592** |
+| Aynı *tarih + varlık* tekrarı | 189.011 |
+| Bir *tarih + varlık* en fazla kaç kez geçiyor | 7 |
+| Kopyalarda kapanış fiyatı farkı | 0 (birebir aynı) |
+| Aynı gün için çelişen hedef | 0 |
+
+> Aynı tarihte **farklı varlıkların** (12 ETF / endeks / emtia) bulunması normaldir ve sorun değildir.
+> Sorun, **aynı varlığın aynı gününün** tekrar etmesidir. Bu durum veriyi olduğundan ~3,8 kat büyük gösterir,
+> modelin aynı günü birkaç kez görmesine ve satır sırasıyla bölmede aynı günün hem eğitimde hem testte bulunmasına yol açar.
+
+Hacim bilgili ikinci veri setinde de (`sp500_olay_calismasi_ham_veri.csv`) İsrail-İran 2024 ve ABD Seçimleri 2024 pencereleri çakıştığı için 1.892 tekrar satır vardır.
 
 ---
 
 ## ❓ Problem Tanımı
-
-Finansal piyasalar, **düşük sinyal-gürültü oranına (low signal-to-noise)** sahip karmaşık sistemlerdir. Fiyat hareketleri; makro haberler, likidite şokları, sektör rotasyonu ve sayısız psikolojik etmenin süperpozisyonudur.
-
-**Hedef Değişken:**
 
 ```
 Hedef = 1   eğer  Fiyat(T+5) > Fiyat(T)     (Yükseliş)
 Hedef = 0   aksi halde                       (Düşüş)
 ```
 
-**Neden Zor?**
-- Rastgele tahmin tabanı ~%50
-- Volatilite rejim değişiklikleri genellemeyi sürekli tehdit eder
-- Her 1 puanlık gerçek iyileşme ticari uygulamada anlamlıdır
+Hedef her (olay, varlık) penceresi içinde hesaplanır; v2'de tekilleştirme hedef oluşturulduktan sonra yapılır.
+
+**Neden zor?** Finansal piyasaların sinyal/gürültü oranı düşüktür; ayrıca veri setinde yükseliş oranı ~%55 olduğu için
+"hep yükseliş" diyen bir model bile ~%55 doğruluk alır. Bu yüzden **doğruluk tek başına yanıltıcıdır**; AUC ve baseline karşılaştırması şarttır.
 
 ---
 
-## 📊 Veri Seti ve Özellikler
+## 📊 Veri Setleri ve Özellikler
 
-### Veri Seti
-- **~257.000 satır** günlük fiyat verisi
-- S&P 500 **sektör ETF'leri**
-- Makro olay pencereleri etrafında derlenmiş
-
-### Kullanılan 9 Teknik Gösterge
-
-| Özellik | Türkçe Açılımı | Modele Ne Söyler? |
+| Dosya | Satır | İçerik |
 |---|---|---|
-| `Log_Getiri` | Logaritmik getiri | Fiyatın bir önceki güne göre oransal değişimi |
-| `Volatilite_10g` | 10 günlük oynaklık | Kısa vadeli dalgalanma şiddeti |
-| `Volatilite_30g` | 30 günlük oynaklık | Orta vadeli dalgalanma şiddeti |
-| `RSI_14` | Göreceli Güç Endeksi | Aşırı alım / aşırı satım sinyali (0–100) |
-| `MACD_12_26_9` | MACD çizgisi | Trendin yönü ve gücü |
-| `MACDh_12_26_9` | MACD histogram | Trend ivmesi |
-| `MACDs_12_26_9` | MACD sinyal | Yön değişim sinyali |
-| `BBL_20_2.0` | Bollinger alt bandı | İstatistiksel "aşırı düşüş" sınırı |
-| `BBU_20_2.0` | Bollinger üst bandı | İstatistiksel "aşırı yükseliş" sınırı |
+| `sp500_deep_learning_massive_data.csv` | 257.603 (68.592 tekil) | 391 olay × 12 varlık (10 sektör ETF'i / emtia + `^GSPC`, `^VIX`), 1999-12 → 2025-01 |
+| `sp500_olay_calismasi_ham_veri.csv` | 17.520 | 5 büyük olay × 11 varlık, hacim bilgili (v1'deki Deneme 6) |
 
-### Leakage-Safe Pipeline 🔒
+**Özellik setleri (v2):**
 
-```python
-# Zaman serisi bütünlüğü için karıştırma YOK
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, shuffle=False
-)
-
-# Ölçeklendirme sadece eğitim setine fit edilir
-scaler = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test  = scaler.transform(X_test)   # fit DEĞİL, transform!
-```
-
-> ⚠️ `shuffle=False` ve eğitim setinden öğrenilmiş scaler, geleceği bugüne taşımayı (data leakage) önleyerek gerçekçi metrikler üretir.
+| Set | Özellikler |
+|---|---|
+| v1 (9) | `Log_Getiri, Volatilite_10g, Volatilite_30g, RSI_14, MACD_12_26_9, MACDh_12_26_9, MACDs_12_26_9, BBL_20_2.0, BBU_20_2.0` |
+| Durağan (9) | `Log_Getiri, Volatilite_10g, Volatilite_30g, RSI_14, MACD_Oran, MACDh_Oran, MACDs_Oran, BB_Yuzde_B, BB_Genislik` |
+| VIX (4) | Aynı günün `VIX_Log_Seviye, VIX_Log_Getiri, VIX_RSI_14, VIX_Volatilite_10g` değerleri |
+| Hacim (7) | `Log_Getiri, Volatilite_10g, Volatilite_30g, Log_Hacim, Hacim_Degisimi, RSI_14, SMA_Uzaklik_20` |
 
 ---
 
 ## 🧠 Model Mimarisi
 
+v1 ile aynıdır:
+
 ```
-Input (9 özellik)
-   │
-   ▼
-Dense(64) ── ReLU
-   │
-Dropout(0.5)
-   │
-   ▼
-Dense(32) ── ReLU
-   │
-Dropout(0.5)
-   │
-   ▼
-Dense(1) ── Sigmoid  →  P(Yükseliş)
+Input → Dense(64, ReLU) → Dropout(0.5) → Dense(32, ReLU) → Dropout(0.5) → Dense(1, Sigmoid)
 ```
 
-**Hiperparametreler:**
-
-| Parametre | Değer |
-|---|---|
-| Optimizer | Adam (lr=0.001) |
-| Loss | Binary Crossentropy |
-| Batch Size | 64 |
-| Max Epoch | 50 |
-| Early Stopping | patience=10, `restore_best_weights=True` |
-| Toplam Parametre | **2.753** |
-
-**Neden Küçük Model?** Finansal veride gerçek sinyal seyrektir; büyük modeller gürültüyü ezberlemeye eğilimlidir (Deneme 5'te bu açıkça gözlemlendi — bkz. aşağıdaki tablo).
+Adam (lr = 0,001), binary crossentropy, batch 64, en fazla 50 epoch, EarlyStopping (patience = 10, en iyi ağırlıklar). Toplam 2.753 parametre (9 özellik ile).
 
 ---
 
-## 📈 Sonuçlar
+## 📈 v2 Sonuçları
 
-### Baseline Model — 9 Özellikli Büyük Veri Seti
+FNN değerleri 5 seed'in ortalaması ± standart sapmasıdır. Tüm sayılar `sonuclar/v2_ozet.csv` dosyasından alınmıştır.
 
-| Metrik | Değer |
-|---|---|
-| Test Accuracy | **%55.84** |
-| Test Loss | 0.6866 |
-| AUC | 0.514 |
-| Eğitim Epoch | 12 (Early Stopping) |
-| Train-Val Fark | 0.0032 (sağlıklı genelleme) |
+| Deney | Kurulum | Çoğunluk baseline doğruluk | LojReg AUC | FNN doğruluk | FNN AUC | FNN "yükseliş" tahmin oranı |
+|---|---|---|---|---|---|---|
+| D0 | v1 kurulumu (tekrarlı veri, satır sırası) | %54,72 | 0,521 | %55,75 ± 0,13 | 0,511 ± 0,005 | %93,2 |
+| D1 | Tekil + tarih bölmesi, v1 özellikleri | %54,58 | 0,522 | %55,48 ± 0,12 | 0,517 ± 0,003 | %95,2 |
+| D2 | ETF/emtia, durağan özellikler | %55,08 | 0,502 | %55,06 ± 0,05 | 0,494 ± 0,009 | %99,9 |
+| D3 | ETF/emtia, durağan + VIX özellikleri | %55,07 | 0,508 | %55,06 ± 0,05 | 0,506 ± 0,003 | %99,7 |
+| D4 | Yalnızca VIX | %54,27 | 0,598 | %57,45 ± 1,38 | **0,602 ± 0,014** | %34,3 |
+| D5a | Hacim verisi, v1 kurulumu | %56,80 | 0,510 | %56,83 ± 0,09 | 0,503 ± 0,004 | %99,7 |
+| D5b | Hacim verisi, düzeltilmiş kurulum | %56,40 | 0,510 | %56,40 ± 0,00 | 0,481 ± 0,011 | %99,98 |
 
-### En İyi Model — 7 Özellikli Hacim Bilgili Veri Seti
+![AUC karşılaştırması](images/v2_auc_karsilastirma.png)
 
-| Metrik | Değer |
-|---|---|
-| Test Accuracy | **🏆 %56.77** |
-| Test Loss | 0.6838 |
-| Train-Val Fark | 0.0020 (denemeler arası en düşük) |
+**Yorum:**
 
-> 💡 **Paradoks:** 13 kat daha az veriyle daha iyi sonuç. Sebep: **Hacim bilgisi** (`Log_Hacim`, `Hacim_Degisimi`), fiyat türevli MACD/Bollinger'dan farklı yeni bilgi taşıyor.
+1. **v1'in %55,84'ü yeniden üretildi, ancak baseline'ın yalnızca ~1 puan üzerinde.** AUC 0,51 ile model sınıfları neredeyse ayırt edemiyor.
+2. **ETF ve emtialarda öğrenilebilir sinyal yok.** Düzeltilmiş kurulumda (D2, D3) AUC 0,49–0,51 aralığında; model örneklerin %99'dan fazlasında "yükseliş" diyor.
+3. **Küçük sinyalin kaynağı VIX.** Yalnızca VIX tahmin edildiğinde AUC 0,60'a çıkıyor. VIX ortalamaya döndüğü için kısmen tahmin edilebilir.
+4. **v1'deki "hacim bilgisiyle en iyi sonuç" (%56,77) bir yanılsama.** Aynı kurulumla model %56,83 alıyor ama test setinde "hep yükseliş" baseline'ı zaten %56,80.
+   Artış, hacim bilgisinden değil test setindeki yükseliş oranının yüksekliğinden geliyor.
+5. **Basit model derin modelden kötü değil.** D4 dışında lojistik regresyonun AUC'si FNN'den yüksek; D4'teki fark seed'ler arası sapmanın içinde.
 
----
+![Eğitim eğrileri ve karışıklık matrisi](images/v2_egitim_ve_karisiklik.png)
 
-## 🧪 Deneylerin Karşılaştırmalı Özeti
-
-| # | Konfigürasyon | Test Loss | Test Acc | Durum |
-|---|---|---|---|---|
-| 1 | Adam, küçük model (baseline) | — | — | ✅ Baseline |
-| 2 | Adam lr=0.0001, batch=128 | 0.6865 | %55.87 | ✅ Kabul edilebilir |
-| 3 | AdamW varsayılan | 0.6868 | %55.93 | ✅ Kabul edilebilir |
-| 4 | AdamW düşük LR + uzun eğitim (121 epoch) | 0.6867 | %55.77 | ✅ Kabul edilebilir |
-| 5 | Büyük model (12.417 param) + BN + swish | 0.6911 | %55.45 | ❌ **Overfitting** |
-| 6 | **Yeni veri seti (hacim bilgisi)** | **0.6838** | **%56.77** | 🏆 **EN İYİ** |
-
-### Deneme 5'in Hikayesi (Başarısızlık Anatomisi)
-
-Deneme 5'te parametre sayısını 2.753 → 12.417'ye (4.5 kat) çıkardık: BatchNormalization, swish aktivasyon, daha geniş katmanlar. Sonuç klasik overfitting — train loss düşerken val loss tırmandı ("makas açıldı"). Veri seti büyük olsa da (236k satır), **bilgi yoğunluğu** büyük modeli besleyecek kadar yüksek değildi.
+Karışıklık matrisi (D3) modelin neredeyse her örnekte "yükseliş" tahmin ettiğini gösterir: %55 doğruluk, öğrenilmiş bir örüntüden değil sınıf dengesizliğinden gelir.
 
 ---
 
-## 🔬 RNN / LSTM ile Karşılaştırma
+## 🗂️ v1 Deneyleri (Arşiv)
 
-Bu projede gözlemlediğim sınırı anlamlandırmak için **Samuel Edet'in RNN/LSTM/GRU tabanlı akademik çalışmasıyla** karşılaştırma yaptım:
+Aşağıdaki denemeler v1 kurulumuyla (tekrarlı veri, satır sırasıyla bölme) yapılmıştır; ayrıntıları `SP500_Denemeler_Raporu.pdf` dosyasındadır.
+v2 sonuçlarının gösterdiği gibi, bu denemeler arasındaki farklar (±1 puan) baseline'a göre anlamlı değildir.
 
-| Özellik | Bu Proje (Feedforward) | Edet (RNN/LSTM/GRU) |
-|---|---|---|
-| Hafıza | ❌ Yok | ✅ Var (hidden state) |
-| Girdi yapısı | 2D `(Örneklem, Özellik)` | 3D `(Örneklem, Zaman, Özellik)` |
-| Test Accuracy | **%55–57** | **%74–75** |
-| Zaman serisi uygunluğu | Düşük | Yüksek |
+| # | Konfigürasyon | Test Loss | Test Acc |
+|---|---|---|---|
+| 1 | Adam, küçük model (baseline) | 0,6866 | %55,84 |
+| 2 | Adam lr=0.0001, batch=128 | 0,6865 | %55,87 |
+| 3 | AdamW varsayılan | 0,6868 | %55,93 |
+| 4 | AdamW düşük LR + uzun eğitim (121 epoch) | 0,6867 | %55,77 |
+| 5 | Büyük model (12.417 param) + BN + swish | 0,6911 | %55,45 (overfitting) |
+| 6 | Hacim bilgili veri seti | 0,6838 | %56,77 (bkz. v2 D5a: baseline %56,80) |
 
-**Çıkarım:** Feedforward mimari her satırı bağımsız bir örneklem olarak işler — geçmişin akışını göremez. Finansal zaman serisinde bilginin önemli kısmı **ardışık değişim dizilerinde** saklıdır. ~%20'lik başarı farkının asıl kaynağı budur.
+---
 
-> 🌦️ *Analoji:* Feedforward, yarınki havayı tahmin ederken sadece bugünün gazetesine bakar. LSTM, son bir haftanın arşivini zihninde tutar.
+## 🔬 RNN / LSTM ile Karşılaştırma Üzerine
+
+v1'de bu çalışma, RNN/LSTM/GRU kullanan ve %74–75 doğruluk raporlayan bir çalışmayla (Edet) karşılaştırılmıştı.
+Feedforward ağın geçmiş diziyi görememesi gerçek bir sınırlamadır ve LSTM denemeye değer.
+Ancak bu problemde %60 üzeri sonuçlar genellikle veri sızıntısı işaretidir ve iki çalışma farklı veri ve bölme yöntemleri kullanır.
+Adil bir karşılaştırma için LSTM'in **bu projedeki düzeltilmiş kurulumla** (tekil veri, tarih bölmesi, embargo, baseline) test edilmesi gerekir.
 
 ---
 
 ## 🎓 Çıkarılan Dersler
 
-### 1️⃣ Küçük Model Her Zaman Daha Kötü Değildir
-Finansal veride sinyal zayıftır; büyük modeller gürültüyü ezberler. 2.500–3.000 parametreli kompakt bir ağ, 12.000+ parametreli ağdan **daha iyi** test performansı verdi.
-
-### 2️⃣ Hiperparametre Ayarlamanın Sınırı Vardır
-Optimizer (Adam → AdamW), learning rate, batch size, epoch — hepsi değiştirildi. Sonuç hep %55.8 civarında kaldı. Hiperparametre ayarının kazandırabileceği maksimum yaklaşık **%1–2 accuracy**'dir.
-
-### 3️⃣ Veri Kalitesi > Veri Miktarı
-13 kat daha az satırlık veri seti, daha iyi sonuç verdi. **Özellik mühendisliği**, model mühendisliğinden değerli çıktı.
-
-### 4️⃣ Grafik Okuması Şart
-Sadece son sayılara bakmak yanıltıcıdır. Train/Val eğrilerinin birlikte hareket etmesi, makasın açılıp açılmaması, val_loss minimum noktası — hepsi karar verici.
-
-### 5️⃣ Finansal Tahminin Gerçek Limitleri
-Literatürde günlük yön tahmininde %54–58 normaldir. %60+ değerler çoğunlukla **veri sızıntısı** işaretidir. %56.77 sonucumuz literatürle tutarlı bir başarıdır.
+1. **Önce baseline.** "Hep çoğunluk sınıfı" baseline'ı hesaplanmadan doğruluk yorumlanamaz.
+2. **Veriyi tanı.** Üst üste binen olay pencereleri veriyi ~3,8 kat şişirmişti; bu yalnızca *tarih + varlık* bazında tekrar kontrolüyle görüldü.
+3. **Zaman serisinde bölme tarihle yapılır** ve hedefin baktığı ufuk kadar boşluk (embargo) bırakılır.
+4. **AUC ve karışıklık matrisi** modelin tek sınıfı tahmin ettiğini hemen ortaya çıkarır.
+5. **Model karmaşıklığı sinyal yaratmaz.** Lojistik regresyon FNN kadar iyi; sinyal yoksa daha büyük ağ yalnızca gürültüyü ezberler.
+6. **Sinyalin kaynağını ara.** Toplu sonuçtaki küçük başarı tek bir varlıktan (VIX) geliyordu.
 
 ---
 
-## ⚙️ Kurulum
+## ⚙️ Kurulum ve Kullanım
 
 ```bash
-# Repoyu klonla
-git clone https://github.com/beratoz/sp500-feedforward-prediction.git
-cd sp500-feedforward-prediction
+git clone https://github.com/beratoz/DeepLearning-Projesi.git
+cd DeepLearning-Projesi
 
-# Sanal ortam oluştur (önerilir)
 python -m venv venv
-source venv/bin/activate          # Linux/Mac
-# venv\Scripts\activate           # Windows
-
-# Gerekli paketleri kur
+source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
+
+jupyter notebook sp500_feedforward_v2_duzeltilmis.ipynb
 ```
 
-### Gereksinimler
-
-```
-tensorflow==2.10.1
-numpy==1.23.5
-pandas==2.3.1
-scikit-learn
-matplotlib
-```
-
----
-
-## ▶️ Kullanım
-
-Jupyter Notebook'u açıp hücreleri sırayla çalıştırın:
-
-```bash
-jupyter notebook sp500_feedforward_dense_model1.ipynb
-```
-
-Notebook akışı:
-
-1. **Adım 1:** Veriyi okuma ve hedef değişken (T+5 yön) oluşturma
-2. **Adım 2:** Özellik seçimi (9 teknik gösterge)
-3. **Adım 3:** Train/Test split (`shuffle=False`)
-4. **Adım 4:** StandardScaler (leakage-safe)
-5. **Adım 5:** Model kurulumu ve eğitim
-6. **Adım 6:** Loss/Accuracy grafikleri ve test değerlendirmesi
+Veri setleri repoda bulunduğu için ek indirme gerekmez. v2 notebook'u baştan sona çalıştırıldığında
+`sonuclar/` klasörüne sonuç tablolarını, `images/` klasörüne grafikleri yazar. Tüm deneyler 2 çekirdekli bir CPU'da yaklaşık 20 dakika sürer.
 
 ---
 
 ## 📁 Proje Yapısı
 
 ```
-sp500-feedforward-prediction/
-│
-├── 📓 sp500_feedforward_dense_model1.ipynb   # Ana notebook
-├── 📊 data/
-│   └── sp500_deep_learning_massive_data.csv  # ~257k satırlık veri
-├── 📑 docs/
-│   ├── SP500_DerinOgrenme_Sunum.pdf          # Proje sunumu
-│   ├── SP500_Denemeler_Raporu.pdf            # 6 denemenin detaylı raporu
-│   └── ssrn_makalesi_karsilastirma.pdf       # RNN/LSTM ile karşılaştırma
-├── 🖼️ images/
-│   └── egitim_grafikleri.png                 # Loss & Accuracy grafikleri
-├── 📄 requirements.txt
-├── 📄 LICENSE
-└── 📄 README.md
+DeepLearning-Projesi/
+├── sp500_feedforward_v2_duzeltilmis.ipynb   # v2 – güncel, düzeltilmiş notebook
+├── sp500_feedforward_dense_model1.ipynb     # v1 – ilk sürüm (arşiv)
+├── sp500_deep_learning_massive_data.csv     # Ana veri seti (257.603 satır, 68.592 tekil)
+├── sp500_olay_calismasi_ham_veri.csv        # Hacim bilgili veri seti (17.520 satır)
+├── sonuclar/
+│   ├── v2_deney_sonuclari.csv               # Her deney / model / seed için metrikler
+│   └── v2_ozet.csv                          # Deney ve model bazında özet
+├── images/
+│   ├── v2_auc_karsilastirma.png
+│   └── v2_egitim_ve_karisiklik.png
+├── SP500_Denemeler_Raporu.pdf               # v1 denemelerinin raporu
+├── SP500_DerinOgrenme_Sunum.pdf             # Proje sunumu (v1)
+├── SP500_DerinOgrenme_Sunum.pptx
+├── requirements.txt
+└── README.md
 ```
 
 ---
 
 ## 🔭 İleri Adımlar
 
-- [ ] **LSTM / GRU** ile tekrarlayan sinir ağı denemesi (zamansal hafıza eklemek)
-- [ ] **class_weight** ile sınıf dengesizliğinin yönetimi
-- [ ] **Walk-forward validation** ile zaman bazlı çapraz doğrulama
-- [ ] **Makro değişken** entegrasyonu (VIX, faiz, dolar endeksi)
-- [ ] **Threshold optimization** (0.50 yerine ROC üzerinden optimal eşik)
-- [ ] **Ensemble** yaklaşımları (Feedforward + LSTM oylama)
+- [ ] Walk-forward (kayan pencere) doğrulama
+- [ ] LSTM / GRU'nun aynı düzeltilmiş kurulumla denenmesi
+- [ ] Makro değişkenler (faiz, dolar endeksi) ve VIX'in ETF hedefleriyle birlikte daha zengin kullanımı
+- [ ] Olasılık eşiğinin doğrulama setinde seçilmesi
+- [ ] Getiri bazlı backtest
 
 ---
 
@@ -298,19 +263,6 @@ sp500-feedforward-prediction/
 - Edet, S. — *RNN-Based Stock Price Direction Prediction with S&P 500 Data*
 - Hochreiter, S. & Schmidhuber, J. (1997). *Long Short-Term Memory*. Neural Computation.
 - Goodfellow, I., Bengio, Y., & Courville, A. (2016). *Deep Learning*. MIT Press.
+- López de Prado, M. (2018). *Advances in Financial Machine Learning*. Wiley. (purging / embargo)
 
----
-
-## 📜 Lisans
-
-Bu proje **MIT Lisansı** altında lisanslanmıştır. Detaylar için [LICENSE](LICENSE) dosyasına bakınız.
-
----
-
-## 👤 İletişim
-
-Projeyle ilgili soru, öneri veya iş birliği için issue açabilir ya da bana ulaşabilirsiniz.
-
-> *"Finansal tahminde model değişiklikleri sınırlı kazanım verir. Asıl kazanım özellik mühendisliğinden ve veri kalitesinden gelir."*
-
-⭐ Faydalı bulduysanız repoya yıldız vermeyi unutmayın!
+> *"Finansal tahminde asıl kazanım model değişikliklerinden değil, doğru değerlendirmeden ve veri kalitesinden gelir."*
